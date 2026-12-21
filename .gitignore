@@ -1,0 +1,18 @@
+# dependências e builds
+node_modules/
+target/
+
+# segredos (chaves da Claude, OpenAI etc.)
+.env
+.env.*
+
+# dados reais nunca sobem: relatórios, gravações, bancos, modelos, logs
+*.pdf
+*.wav
+*.db
+*.db-*
+*.onnx
+*.log
+
+# pasta de build fora do OneDrive: caminho que só vale neste PC
+captura/.cargo/config.toml

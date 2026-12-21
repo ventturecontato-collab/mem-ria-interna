@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"O painel só fala com os comandos do próprio app (o token do cérebro fica no Rust).","local":true,"windows":["painel"],"permissions":["core:default"]}}

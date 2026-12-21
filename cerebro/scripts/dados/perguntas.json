@@ -1,0 +1,76 @@
+{
+  "agora": "2026-12-14T10:00:00-03:00",
+  "nota": "Régua sobre os dias de exemplo. 'esperado' = trechos que precisam estar entre as 10 evidências; 'proibido' = trechos que não podem aparecer (fora da janela). Esperado vazio = a resposta certa é 'a memória não registra isso'.",
+  "perguntas": [
+    {
+      "id": "p01",
+      "tipo": "temporal",
+      "pergunta": "O que o João disse sobre o orçamento mês passado?",
+      "esperado": [
+        { "dia": "2026-11-18", "contem": "segura o orçamento de mídia em 40 mil" },
+        { "dia": "2026-11-27", "contem": "confirmo os 40 mil" }
+      ],
+      "proibido": [{ "dia": "2026-12-02", "contem": "segura o orçamento de mídia em 40 mil" }]
+    },
+    {
+      "id": "p02",
+      "tipo": "atualizacao",
+      "pergunta": "Qual é o prazo do projeto Z?",
+      "esperado": [
+        { "dia": "2026-12-09", "contem": "passa para 22 de dezembro" },
+        { "dia": "2026-12-01", "contem": "15 de dezembro" }
+      ]
+    },
+    {
+      "id": "p03",
+      "tipo": "tela",
+      "pergunta": "O que eu vi sobre pgvector?",
+      "esperado": [{ "dia": "2026-12-02", "contem": "HNSW cria um grafo em camadas" }]
+    },
+    {
+      "id": "p04",
+      "tipo": "extracao",
+      "pergunta": "Com quem falei sobre a bonificação de novembro?",
+      "esperado": [{ "dia": "2026-12-03", "contem": "bonificação de novembro fica em 8%" }]
+    },
+    {
+      "id": "p05",
+      "tipo": "multi_sessao",
+      "pergunta": "O que a Larissa ficou de mandar?",
+      "esperado": [
+        { "dia": "2026-11-18", "contem": "mando até sexta" },
+        { "dia": "2026-12-02", "contem": "mando a planilha revisada até sexta" }
+      ]
+    },
+    {
+      "id": "p06",
+      "tipo": "dia",
+      "pergunta": "Como foi o dia 01/12?",
+      "esperado": [{ "dia": "2026-12-01", "contem": "15 de dezembro" }]
+    },
+    {
+      "id": "p07",
+      "tipo": "abstencao",
+      "pergunta": "O que o João disse sobre a viagem a Lisboa?",
+      "esperado": []
+    },
+    {
+      "id": "p08",
+      "tipo": "extracao",
+      "pergunta": "Quanto o João liberou a mais para mídia?",
+      "esperado": [{ "dia": "2026-12-09", "contem": "libera mais 10 mil em janeiro" }]
+    },
+    {
+      "id": "p09",
+      "tipo": "extracao",
+      "pergunta": "O que eu combinei de fazer com a agência?",
+      "esperado": [{ "dia": "2026-11-18", "contem": "eu aviso a agência" }]
+    },
+    {
+      "id": "p10",
+      "tipo": "temporal",
+      "pergunta": "O que foi falado na reunião de quarta passada sobre o projeto Z?",
+      "esperado": [{ "dia": "2026-12-09", "contem": "passa para 22 de dezembro" }]
+    }
+  ]
+}

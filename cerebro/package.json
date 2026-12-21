@@ -1,0 +1,32 @@
+{
+  "name": "memoria-ambiente-cerebro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cérebro da Memória Ambiente: ingestão, segmentação, portão, busca híbrida e respostas com citação (Postgres local).",
+  "scripts": {
+    "migrar": "node scripts/migrar.ts",
+    "start": "node src/servidor.ts",
+    "semear": "node scripts/semear.ts",
+    "processar": "node scripts/processar.ts",
+    "vetorizar": "node scripts/vetorizar.ts",
+    "perguntar": "node scripts/perguntar.ts",
+    "regua": "node scripts/regua.ts",
+    "test": "node --test \"testes/**/*.test.ts\"",
+    "tipos": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@huggingface/transformers": "^4.3.2",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}

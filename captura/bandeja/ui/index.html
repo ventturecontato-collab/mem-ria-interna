@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memória Ambiente</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header>
+    <div class="linha">
+      <span id="ponto" class="ponto"></span>
+      <span id="resumo" class="resumo">carregando…</span>
+    </div>
+    <div class="chaves" role="group" aria-label="Fontes">
+      <button class="chave" data-fonte="mic" aria-pressed="false">Microfone</button>
+      <button class="chave" data-fonte="sistema" aria-pressed="false">Sistema</button>
+      <button class="chave" data-fonte="tela" aria-pressed="false">Tela</button>
+      <button class="chave privado" data-fonte="privado" aria-pressed="false">Privado</button>
+    </div>
+    <div class="mic-linha">
+      <label for="mic-escolha">Microfone</label>
+      <select id="mic-escolha" aria-label="Microfone usado na captura"></select>
+      <div class="medidor" title="nível do microfone aberto agora"><div id="nivel"></div></div>
+    </div>
+    <p id="mic-aberto" class="discreto mic-aberto"></p>
+    <p id="aviso" class="aviso" hidden></p>
+    <button id="aviso-vozes" class="aviso-vozes" type="button" hidden></button>
+  </header>
+
+  <nav class="abas" role="tablist">
+    <button role="tab" data-aba="hoje" aria-selected="true">Hoje</button>
+    <button role="tab" data-aba="perguntar" aria-selected="false">Perguntar</button>
+    <button role="tab" data-aba="ajustes" aria-selected="false">Ajustes</button>
+  </nav>
+
+  <main>
+    <section id="aba-hoje" class="aba">
+      <div class="barra">
+        <input type="date" id="dia" aria-label="Dia">
+        <button id="recarregar" class="secundario">Atualizar</button>
+      </div>
+      <p id="hoje-estado" class="discreto"></p>
+      <ol id="episodios" class="episodios"></ol>
+    </section>
+
+    <section id="aba-perguntar" class="aba" hidden>
+      <form id="form-pergunta">
+        <textarea id="pergunta" rows="3" maxlength="2000" placeholder="Ex.: o que o João falou do orçamento mês passado? · gravação de hoje das 15 às 16h"></textarea>
+        <button id="enviar" type="submit">Perguntar</button>
+      </form>
+      <div id="resposta" class="resposta" hidden>
+        <p id="resposta-texto" class="resposta-texto"></p>
+        <p id="resposta-meta" class="discreto"></p>
+        <h3>Fontes</h3>
+        <ol id="fontes" class="fontes"></ol>
+      </div>
+      <p id="pergunta-estado" class="discreto"></p>
+      <div id="gravacao" class="gravacao" hidden>
+        <div class="gravacao-topo">
+          <h3 id="gravacao-titulo">Gravação</h3>
+          <button id="gravacao-fechar" type="button" class="secundario" title="fechar">Fechar</button>
+        </div>
+        <p id="gravacao-estado" class="discreto" aria-live="polite"></p>
+        <div id="gravacao-blocos"></div>
+        <div id="gravacao-acoes" class="botoes" hidden>
+          <button id="gravacao-salvar" type="button">Salvar áudio (WAV) em Downloads</button>
+          <button id="gravacao-apagar" type="button" class="secundario">Apagar o áudio deste período</button>
+        </div>
+        <p id="gravacao-acao-estado" class="discreto" aria-live="polite"></p>
+        <h3 id="gravacao-texto-titulo" hidden>O que foi dito</h3>
+        <ol id="gravacao-falas" class="falas"></ol>
+      </div>
+    </section>
+
+    <section id="aba-ajustes" class="aba" hidden>
+      <div class="cartao-voz">
+        <h3>Conversas ao meu redor</h3>
+        <p id="voz-estado" class="discreto">carregando…</p>
+        <fieldset class="modos">
+          <legend class="discreto">Fora de chamada, o microfone guarda:</legend>
+          <label class="caixa"><input type="radio" name="modo" value="so_em_chamada"> Nada (só chamadas)</label>
+          <label class="caixa"><input type="radio" name="modo" value="ambiente" id="modo-ambiente"> Só conversas com a minha voz</label>
+          <label class="caixa"><input type="radio" name="modo" value="sempre"> Tudo ao meu redor, mesmo quando eu não falo</label>
+        </fieldset>
+        <p class="discreto">Com as vozes cadastradas, cada fala vai marcada como “Eu”, com o nome da pessoa ou como “outra pessoa”. Avise quem trabalha perto de você que as conversas são gravadas.</p>
+        <details id="voz-cadastro">
+          <summary>Cadastrar minha voz (30 s)</summary>
+          <p class="discreto">Clique em gravar e leia o texto abaixo em voz alta, no seu tom normal, perto do microfone escolhido no topo:</p>
+          <blockquote class="texto-ler">Hoje cedo revisei com a equipe o que ficou pendente da semana passada. Combinamos que o relatório sai até quinta-feira e que a apresentação para o cliente fica para sexta. Falamos também do orçamento do próximo trimestre e das contratações para o time. Eu acompanho o andamento e mando um resumo no fim do dia. Depois do almoço, ligo para o fornecedor para confirmar a entrega. Se alguém tiver dúvida, pode me chamar a qualquer momento.</blockquote>
+          <div class="botoes">
+            <button id="voz-gravar" type="button">Gravar minha voz</button>
+            <button id="voz-testar" type="button" class="secundario">Testar (6 s)</button>
+            <button id="voz-apagar" type="button" class="secundario">Apagar minha voz</button>
+          </div>
+          <p id="voz-resultado" class="discreto" aria-live="polite"></p>
+        </details>
+        <h4 class="sub">Vozes de outras pessoas (<span id="pessoas-qtd">0</span>)</h4>
+        <p class="discreto">Cadastre só com a autorização da pessoa. Cada voz cadastrada aparece com o nome nas conversas.</p>
+        <div id="pessoas-lista"></div>
+        <details id="pessoa-nova">
+          <summary>Cadastrar a voz de uma pessoa (30 s)</summary>
+          <label class="campo">Nome da pessoa <input id="pessoa-nome" type="text" maxlength="60" placeholder="ex.: João" autocomplete="off"></label>
+          <p class="discreto">Clique em gravar e peça que a pessoa leia o texto abaixo em voz alta, no tom normal dela, perto do microfone escolhido no topo (de preferência na posição em que ela costuma falar):</p>
+          <blockquote class="texto-ler" id="texto-pessoa"></blockquote>
+          <div class="botoes">
+            <button id="pessoa-gravar" type="button">Gravar voz da pessoa</button>
+          </div>
+          <p id="pessoa-resultado" class="discreto" aria-live="polite"></p>
+        </details>
+        <h4 class="sub" id="frequentes-titulo">Vozes frequentes sem nome (<span id="frequentes-qtd">0</span>)</h4>
+        <p class="discreto">Quando uma voz que você não cadastrou fala bastante perto do microfone (2 min ou mais, em várias conversas), ela aparece aqui.
+          Ouça os trechos, diga de quem é e ela passa a sair com o nome. As falas antigas dela continuam como “outra pessoa”.</p>
+        <div id="frequentes-lista"><p class="discreto">nenhuma por enquanto</p></div>
+        <p id="frequentes-resultado" class="discreto" aria-live="polite"></p>
+        <datalist id="nomes-pessoas"></datalist>
+        <p class="discreto">Só o "desenho" numérico de cada voz fica guardado no PC, nunca o áudio da gravação. A exceção são até 3 trechos
+          curtos (6 s) de cada voz frequente sem nome, guardados só no PC para você ouvir: eles são apagados quando você dá o nome,
+          descarta a voz, ou depois de 7 dias sem ela aparecer. Cadastre a voz de alguém só com a autorização dessa pessoa, e apague quando ela pedir.</p>
+      </div>
+      <dl class="tabela">
+        <dt>Cérebro</dt><dd id="aj-servidor"></dd>
+        <dt>Token</dt><dd id="aj-token"></dd>
+        <dt>Microfone</dt><dd id="aj-modo"></dd>
+        <dt>Chamada agora</dt><dd id="aj-chamada"></dd>
+        <dt>Na fila</dt><dd id="aj-fila"></dd>
+        <dt>Enviados</dt><dd id="aj-enviados"></dd>
+      </dl>
+      <label class="caixa"><input type="checkbox" id="aj-autostart"> Iniciar com o Windows</label>
+      <form id="form-config" class="form-config">
+        <label>Endereço do cérebro <input id="cfg-servidor" type="url" placeholder="http://127.0.0.1:8787"></label>
+        <label>Token (MEMORIA_TOKEN do .env do cérebro) <input id="cfg-token" type="password" autocomplete="off"></label>
+        <button type="submit">Salvar</button>
+        <span id="cfg-estado" class="discreto"></span>
+      </form>
+      <p class="discreto">
+        Atalhos: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> abre este painel ·
+        <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> modo privado.<br>
+        Nunca capturados: gerenciadores de senha, bancos, gov.br, Ventture Health, janelas anônimas,
+        campos de senha e este painel.
+      </p>
+    </section>
+  </main>
+
+  <script src="periodo.js"></script>
+
+  <script src="app.js"></script>
+</body>
+</html>
