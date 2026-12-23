@@ -71,6 +71,8 @@ fn sem_url(e: reqwest::Error) -> String {
 
 pub fn rodar(estado: Arc<Estado>, fila: Arc<Fila>) {
     let cliente = cliente();
+    // falha passageira já mostrada no painel: some quando o mesmo tipo de item volta a passar
+    let mut passageiro: Option<(Tipo, String)> = None;
     let mut ultimo_expurgo = Instant::now() - Duration::from_secs(120);
     while !estado.deve_parar() {
         let cfg = estado.cfg();
@@ -110,6 +112,11 @@ pub fn rodar(estado: Arc<Estado>, fila: Arc<Fila>) {
             Resultado::Ok => {
                 let _ = fila.concluir(item.id);
                 estado.enviados.fetch_add(1, Ordering::Relaxed);
+                if passageiro.as_ref().is_some_and(|(tipo, _)| *tipo == item.tipo) {
+                    if let Some((_, msg)) = passageiro.take() {
+                        estado.limpar_erro(&msg);
+                    }
+                }
                 log::debug!("enviado #{} ({:?})", item.id, item.tipo);
             }
             Resultado::Descartar(motivo) => {
@@ -120,7 +127,8 @@ pub fn rodar(estado: Arc<Estado>, fila: Arc<Fila>) {
             Resultado::Repetir(motivo) => {
                 let _ = fila.adiar(item.id, item.tentativas);
                 if item.tentativas == 0 || item.tentativas % 5 == 0 {
-                    estado.registrar_erro(motivo);
+                    estado.registrar_erro(motivo.clone());
+                    passageiro = Some((item.tipo, motivo));
                 }
                 std::thread::sleep(Duration::from_millis(300));
             }

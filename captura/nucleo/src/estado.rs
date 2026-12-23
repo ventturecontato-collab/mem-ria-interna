@@ -71,6 +71,14 @@ impl Estado {
         *self.ultimo_erro.lock().unwrap() = Some(m);
     }
 
+    /// Apaga o aviso do painel, mas só se ele ainda for este (um erro mais novo continua à vista).
+    pub fn limpar_erro(&self, msg: &str) {
+        let mut e = self.ultimo_erro.lock().unwrap();
+        if e.as_deref() == Some(msg) {
+            *e = None;
+        }
+    }
+
     pub fn resumo(&self) -> String {
         let c = self.cfg();
         let estado = if self.privado.load(Ordering::Relaxed) {

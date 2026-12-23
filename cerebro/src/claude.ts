@@ -25,10 +25,11 @@ export type Uso = {
 };
 
 export function custoUsd(modelo: string, u: Uso): number {
-  const p = PRECOS[modelo];
-  if (!p) return 0;
+  const base = PRECOS[modelo];
+  if (!base) return 0;
   const leitura = u.cache_read_input_tokens ?? 0;
   const escrita = u.cache_creation_input_tokens ?? 0;
+  const p = base.acima100k && u.input_tokens + leitura + escrita > 100_000 ? base.acima100k : base;
   return (
     (u.input_tokens * p.entrada + leitura * p.entrada * 0.1 + escrita * p.entrada * 1.25 + u.output_tokens * p.saida) /
     1_000_000

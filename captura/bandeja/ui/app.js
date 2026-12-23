@@ -17,11 +17,28 @@ function el(tag, attrs = {}, ...filhos) {
   return e;
 }
 
+// mensagem de espera com uma ampulheta girando; quem escrever textContent depois tira a ampulheta
+const AMPULHETA = () => el("span", { class: "ampulheta", "aria-hidden": "true" }, "\u23F3");
+function esperando(alvo, texto) {
+  const e = typeof alvo === "string" ? $(alvo) : alvo;
+  // mesma mensagem já na tela: não recria (a animação não reinicia a cada atualização)
+  if (e.dataset.esperando === texto && e.querySelector(".ampulheta")) return;
+  e.replaceChildren(AMPULHETA(), el("span", { class: "brilho-texto" }, texto));
+  e.dataset.esperando = texto;
+}
+
 const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const hojeLocal = () => new Date().toLocaleDateString("sv-SE"); // AAAA-MM-DD no fuso do PC
 
 // ---------------------------------------------------------------- situação e chaves
 let situacaoAtual = null;
+
+/** Erro técnico do envio → frase que dá para entender. */
+function avisoLegivel(erro) {
+  if (/recusou a chave|OPENAI_API_KEY/.test(erro)) return "A OpenAI recusou a chave de transcrição. Confira a chave no .env do cérebro.";
+  if (/sem ASR/.test(erro)) return "A transcrição da OpenAI falhou. O áudio está na fila e o app tenta de novo sozinho.";
+  return erro;
+}
 
 async function atualizarSituacao() {
   try {
@@ -34,15 +51,17 @@ async function atualizarSituacao() {
     }
     const avisos = [];
     if (!s.token_ok) avisos.push("Sem token do cérebro: defina em Ajustes.");
-    if (s.ultimo_erro) avisos.push(s.ultimo_erro);
+    if (s.ultimo_erro) avisos.push(avisoLegivel(s.ultimo_erro));
     $("aviso").hidden = avisos.length === 0;
-    $("aviso").textContent = avisos.join(" · ");
+    $("aviso-texto").textContent = avisos.join(" · ");
+    $("aviso").title = s.ultimo_erro ?? ""; // o erro técnico inteiro fica na dica do mouse
     avisoVozes(s.vozes_sugeridas ?? 0);
+    vozesSemNome = s.vozes_sugeridas ?? 0;
 
-    $("mic-aberto").textContent = !s.mic
+    if (s.mic && !s.mic_aberto) esperando("mic-aberto", "abrindo o microfone…");
+    else $("mic-aberto").textContent = !s.mic
       ? "microfone desligado"
-      : s.mic_aberto
-        ? `gravando de: ${s.mic_aberto}${
+      : `gravando de: ${s.mic_aberto}${
             s.em_chamada
               ? " · em chamada"
               : s.modo_mic === "ambiente"
@@ -50,8 +69,7 @@ async function atualizarSituacao() {
                 : s.modo_mic === "sempre"
                   ? " · guardando tudo ao seu redor"
                   : " · fora de chamada, a fala é descartada no PC"
-          }`
-        : "abrindo o microfone…";
+          }`;
 
     $("aj-servidor").textContent = s.servidor;
     $("aj-token").textContent = s.token_ok ? "definido" : "não definido";
@@ -79,7 +97,7 @@ for (const b of document.querySelectorAll(".chave")) {
       await invoke("alternar", { fonte: b.dataset.fonte, ligado });
     } catch (e) {
       $("aviso").hidden = false;
-      $("aviso").textContent = String(e);
+      $("aviso-texto").textContent = String(e);
     }
     atualizarSituacao();
   });
@@ -125,12 +143,16 @@ async function carregarMicrofones() {
 $("mic-escolha").addEventListener("change", async (ev) => {
   try {
     await invoke("escolher_microfone", { id: ev.target.value || null });
-    $("mic-aberto").textContent = "trocando de microfone…";
+    esperando("mic-aberto", "trocando de microfone…");
   } catch (e) {
     $("aviso").hidden = false;
-    $("aviso").textContent = String(e);
+    $("aviso-texto").textContent = String(e);
   }
   setTimeout(atualizarSituacao, 1200);
+});
+// escolheu com o mouse: solta o foco para a barra lateral poder recolher
+$("mic-escolha").addEventListener("change", (ev) => {
+  if (!ev.target.matches(":focus-visible")) ev.target.blur();
 });
 // lista atualizada ao abrir o seletor (microfone recém-conectado aparece)
 $("mic-escolha").addEventListener("focus", carregarMicrofones);
@@ -168,7 +190,8 @@ function contagem(segundos, prefixo, alvo = "voz-resultado") {
   $(alvo).textContent = `${prefixo}… ${resta} s`;
   const t = setInterval(() => {
     resta -= 1;
-    $(alvo).textContent = resta > 0 ? `${prefixo}… ${resta} s` : "processando…";
+    $(alvo).textContent = `${prefixo}… ${resta} s`;
+    if (resta <= 0) esperando(alvo, "processando…");
     if (resta <= 0) clearInterval(t);
   }, 1000);
   return () => clearInterval(t);
@@ -388,7 +411,7 @@ function blocoFrequente(v, i) {
       return;
     }
     travarVoz(true);
-    resultado.textContent = "Salvando…";
+    esperando(resultado, "Salvando…");
     try {
       mostrarPessoas(await invoke("nomear_voz", { id: v.id, nome: n }));
       $("frequentes-resultado").textContent = `Pronto! Daqui para a frente essa voz aparece como ${n}. Para conferir, use "Testar" em ${n}, acima.`;
@@ -453,7 +476,8 @@ async function carregarFrequentes(forca = false) {
 function avisoVozes(n) {
   const b = $("aviso-vozes");
   b.hidden = n === 0;
-  b.textContent = n === 1 ? "🔊 1 voz frequente sem nome: ouvir e dar nome" : `🔊 ${n} vozes frequentes sem nome: ouvir e dar nome`;
+  $("aviso-vozes-qtd").textContent = String(n);
+  $("aviso-vozes-texto").textContent = n === 1 ? "1 voz frequente sem nome: ouvir e dar nome" : `${n} vozes frequentes sem nome: ouvir e dar nome`;
   if (n !== ultimaQtdSugeridas) {
     ultimaQtdSugeridas = n;
     carregarFrequentes();
@@ -480,11 +504,28 @@ for (const radio of document.querySelectorAll("input[name=modo]")) {
 }
 
 // ---------------------------------------------------------------- abas
+// a pílula de destaque desliza até a aba escolhida
+function moverIndicador() {
+  const a = document.querySelector("[role=tab][aria-selected=true]");
+  if (!a) return;
+  const ind = $("abas-indicador");
+  ind.style.width = `${a.offsetWidth}px`;
+  ind.style.height = `${a.offsetHeight}px`;
+  ind.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop}px)`; // abas em linha ou em coluna (tela larga)
+}
+moverIndicador();
+document.fonts.ready.then(moverIndicador);
+window.addEventListener("resize", moverIndicador);
+window.addEventListener("focus", moverIndicador); // o painel abre escondido: mede de novo quando aparece
+
 for (const aba of document.querySelectorAll("[role=tab]")) {
   aba.addEventListener("click", () => {
     for (const a of document.querySelectorAll("[role=tab]")) a.setAttribute("aria-selected", String(a === aba));
+    moverIndicador();
     for (const s of document.querySelectorAll(".aba")) s.hidden = s.id !== `aba-${aba.dataset.aba}`;
     if (aba.dataset.aba === "hoje") carregarHoje(true);
+    if (aba.dataset.aba === "painel") carregarPainel(!!painelDados);
+    if (aba.dataset.aba === "agenda") abrirAgenda();
     if (aba.dataset.aba === "perguntar") $("pergunta").focus();
   });
 }
@@ -502,7 +543,7 @@ async function carregarHoje(silencioso = false) {
   carregandoHoje = true;
   const dia = $("dia").value || hojeLocal();
   if (!silencioso) {
-    $("hoje-estado").textContent = "carregando…";
+    esperando("hoje-estado", "carregando…");
     $("episodios").replaceChildren();
     assinaturaHoje = "";
   }
@@ -548,6 +589,8 @@ async function carregarHoje(silencioso = false) {
         ),
       );
     }
+    // os itens entram com um fade só na carga pedida, não na atualização automática
+    $("episodios").classList.toggle("entrar", !silencioso);
     $("episodios").replaceChildren(...itens);
   } catch (e) {
     if (!silencioso) $("hoje-estado").textContent = String(e);
@@ -591,7 +634,7 @@ async function carregarBloco(caixa) {
   if (audio.src) return audio;
   if (caixa._carregando) return caixa._carregando;
   const estado = caixa.querySelector(".bloco-estado");
-  estado.textContent = "carregando o áudio…";
+  esperando(estado, "carregando o áudio…");
   caixa._carregando = (async () => {
     const q = `de=${encodeURIComponent(caixa.dataset.de)}&ate=${encodeURIComponent(caixa.dataset.ate)}`;
     const r = await fetch(`http://gravacao.localhost/periodo?${q}`);
@@ -629,7 +672,7 @@ async function mostrarGravacao(pedido) {
   $("resposta").hidden = true;
   $("gravacao").hidden = false;
   $("gravacao-titulo").textContent = `Gravação de ${pedido.rotulo}`;
-  $("gravacao-estado").textContent = "procurando o áudio…";
+  esperando("gravacao-estado", "procurando o áudio…");
   $("gravacao-blocos").replaceChildren();
   $("gravacao-falas").replaceChildren();
   $("gravacao-acoes").hidden = true;
@@ -698,7 +741,7 @@ async function mostrarGravacao(pedido) {
 
 $("gravacao-salvar").addEventListener("click", async () => {
   if (!gravacaoAtual) return;
-  $("gravacao-acao-estado").textContent = "salvando…";
+  esperando("gravacao-acao-estado", "salvando…");
   try {
     const caminho = await invoke("salvar_gravacao", { de: gravacaoAtual.de.toISOString(), ate: gravacaoAtual.ate.toISOString() });
     $("gravacao-acao-estado").textContent = `Salvo em ${caminho}`;
@@ -736,8 +779,8 @@ function abrirGravacao(de, ate) {
 // ---------------------------------------------------------------- Perguntar
 const CITACAO = /\[seg:([\w-]+)[^\]]*\]/g;
 
-function abrirFonte(id) {
-  const item = document.querySelector(`.fonte[data-id="${CSS.escape(id)}"]`);
+function abrirFonte(id, lista = $("fontes")) {
+  const item = lista.querySelector(`.fonte[data-id="${CSS.escape(id)}"]`);
   if (!item) return;
   const d = item.querySelector("details");
   d.open = true;
@@ -746,14 +789,15 @@ function abrirFonte(id) {
   setTimeout(() => item.classList.remove("destaque"), 1500);
 }
 
-function textoComCitacoes(texto) {
-  const p = $("resposta-texto");
+function textoComCitacoes(texto, p = $("resposta-texto"), lista = $("fontes")) {
   p.replaceChildren();
   let ultimo = 0;
   for (const m of texto.matchAll(CITACAO)) {
     p.append(texto.slice(ultimo, m.index));
     const id = m[1];
-    p.append(el("button", { class: "citacao", type: "button", title: "ver a fonte", onclick: () => abrirFonte(id) }, m[0]));
+    // o id fica só por dentro (para abrir a fonte); na tela vai dia, hora, app e quem falou
+    const rotulo = m[0].slice(1, -1).replace(/^seg:[\w-]+\s*/, "").trim() || "fonte";
+    p.append(el("button", { class: "citacao", type: "button", title: "ver a fonte", onclick: () => abrirFonte(id, lista) }, rotulo));
     ultimo = m.index + m[0].length;
   }
   p.append(texto.slice(ultimo));
@@ -794,7 +838,9 @@ $("form-pergunta").addEventListener("submit", async (ev) => {
   }
   $("gravacao").hidden = true;
   $("enviar").disabled = true;
-  $("pergunta-estado").textContent = "procurando na memória…";
+  esperando("pergunta-estado", PEDIDO_RESUMO.test(pergunta.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase())
+    ? "o supervisor está lendo o período e montando o resumo… (pode levar 1 a 2 minutos)"
+    : "procurando na memória…");
   $("resposta").hidden = true;
   try {
     const r = await invoke("perguntar", { pergunta });
@@ -812,9 +858,497 @@ $("form-pergunta").addEventListener("submit", async (ev) => {
   }
 });
 
+// mesmo critério do cérebro (supervisor.ts): só muda a mensagem de espera
+const PEDIDO_RESUMO = /\b(resumo|resumao|resuma|resumir|resume|sintese|sintetiza|sintetize|balanco|retrospectiva|panorama)\b|\bcomo (foi|esta sendo|ta sendo) (o |a )?(meu |minha )?(dia|semana|mes|manha|tarde|noite)\b/;
+
+$("resumo-dia").addEventListener("click", () => {
+  const dia = $("dia").value || hojeLocal();
+  document.querySelector("[role=tab][data-aba=perguntar]").click();
+  $("pergunta").value = `resumo do dia ${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+  $("form-pergunta").requestSubmit();
+});
+
 $("pergunta").addEventListener("keydown", (ev) => {
   if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) $("form-pergunta").requestSubmit();
 });
+
+// ---------------------------------------------------------------- painel (dashboard)
+// Números do dia ou da semana: quem falou (% do tempo de fala), fala ao longo do período, apps na tela e assuntos.
+// Tudo vem somado do cérebro (GET /painel); aqui só desenha. Texto sempre como textContent.
+let painelPeriodo = "dia";
+let painelDados = null;
+let vozesSemNome = 0; // vozes frequentes sem nome agora (vem da situação)
+const NOME_FALANTE = { Eu: "Você", "outra pessoa": "Vozes desconhecidas", "os outros": "Outros na chamada" };
+const SEM_NOME = new Set(["outra pessoa", "os outros"]);
+const SEMANA_CURTA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+const somarDias = (iso, n) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("sv-SE");
+};
+const diaCurto = (iso) => `${SEMANA_CURTA[new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+function durTxt(s) {
+  s = Math.round(s);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.round(s / 60)} min`;
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  return m ? `${h} h ${String(m).padStart(2, "0")} min` : `${h} h`;
+}
+const pct = (f) => (f >= 0.1 ? `${Math.round(f * 100)}%` : f > 0 ? `${(f * 100).toFixed(1).replace(".", ",")}%` : "0%");
+
+function periodoPainel() {
+  const data = $("painel-data").value || hojeLocal();
+  if (painelPeriodo === "dia") return { de: data, ate: data };
+  const seg = somarDias(data, -((new Date(`${data}T12:00:00`).getDay() + 6) % 7)); // semana de segunda a domingo
+  return { de: seg, ate: somarDias(seg, 6) };
+}
+
+function linhaRanking(nome, rotulo, fracao, neutro, dica) {
+  return el(
+    "li",
+    { class: neutro ? "linha-ranking neutro" : "linha-ranking", title: dica ?? `${nome}: ${rotulo}` },
+    el("span", { class: "rk-nome" }, nome),
+    el("span", { class: "rk-valor" }, rotulo),
+    el("span", { class: "rk-trilho" }, el("span", { class: "rk-barra", style: `width:${Math.max(fracao * 100, fracao > 0 ? 1.5 : 0).toFixed(1)}%` })),
+  );
+}
+const vazio = (txt) => el("li", { class: "discreto" }, txt);
+
+// colunas em SVG: uma cor só (magnitude), topo arredondado, grade discreta, dica ao passar o mouse
+const SVG = "http://www.w3.org/2000/svg";
+function svg(tag, attrs = {}) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+function passoBonito(bruto) {
+  for (const p of [1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 240, 300, 600]) if (p >= bruto) return p;
+  return Math.ceil(bruto / 600) * 600;
+}
+function colunaPath(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function desenharSerie() {
+  const alvo = $("graf-serie");
+  if (!painelDados) return;
+  const { serie, unidade } = painelDados;
+  const W = Math.max(alvo.clientWidth || 0, 260);
+  const H = 190;
+  const m = { t: 10, r: 6, b: 24, l: 40 };
+  const iw = W - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const maxMin = Math.max(...serie.map((p) => p.segundos / 60), 1);
+  const passo = passoBonito(maxMin / 3);
+  const topo = Math.ceil(maxMin / passo) * passo;
+  const y = (min) => m.t + ih - (min / topo) * ih;
+  const g = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "minutos de fala por " + unidade });
+  for (let v = 0; v <= topo + 1e-9; v += passo) {
+    g.append(svg("line", { class: v === 0 ? "eixo" : "grade", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }));
+    const t = svg("text", { class: "eixo-rotulo", x: m.l - 6, y: y(v) + 4, "text-anchor": "end" });
+    t.textContent = v >= 60 && v % 60 === 0 ? `${v / 60} h` : `${v}`;
+    g.append(t);
+  }
+  const faixa = iw / serie.length;
+  const larg = Math.max(faixa - 2, 2); // 2 px de respiro entre as colunas
+  const cada = unidade === "hora" ? 3 : 1;
+  serie.forEach((p, i) => {
+    const x = m.l + i * faixa + (faixa - larg) / 2;
+    const min = p.segundos / 60;
+    const col = min > 0 ? svg("path", { class: "coluna", d: colunaPath(x, y(min), larg, y(0) - y(min), 4) }) : null;
+    if (col) g.append(col);
+    if (i % cada === 0) {
+      const t = svg("text", { class: "eixo-rotulo", x: m.l + i * faixa + faixa / 2, y: H - 6, "text-anchor": "middle" });
+      // pouco espaço (painel estreito): só o dia da semana
+      t.textContent = unidade === "hora" ? `${p.rotulo}h` : faixa < 66 ? SEMANA_CURTA[new Date(`${p.rotulo}T12:00:00`).getDay()] : diaCurto(p.rotulo);
+      g.append(t);
+    }
+    // alvo do mouse: a faixa inteira (maior que a coluna)
+    const alvoMouse = svg("rect", { class: "alvo", x: m.l + i * faixa, y: m.t, width: faixa, height: ih });
+    const quando = unidade === "hora" ? `${p.rotulo}h às ${String(Number(p.rotulo) + 1).padStart(2, "0")}h` : diaCurto(p.rotulo);
+    alvoMouse.addEventListener("mousemove", (ev) => mostrarDica(ev, quando, p.segundos ? `${durTxt(p.segundos)} de fala` : "sem fala"));
+    alvoMouse.addEventListener("mouseenter", () => col?.classList.add("ativa"));
+    alvoMouse.addEventListener("mouseleave", () => {
+      col?.classList.remove("ativa");
+      $("painel-tooltip").hidden = true;
+    });
+    g.append(alvoMouse);
+  });
+  alvo.replaceChildren(g);
+  // a mesma série como tabela (acessível e para conferir os números)
+  $("tab-serie").replaceChildren(
+    el("thead", {}, el("tr", {}, el("th", {}, unidade === "hora" ? "Hora" : "Dia"), el("th", {}, "Fala"))),
+    el("tbody", {}, ...serie.map((p) => el("tr", {}, el("td", {}, unidade === "hora" ? `${p.rotulo}h` : diaCurto(p.rotulo)), el("td", {}, p.segundos ? durTxt(p.segundos) : "—")))),
+  );
+}
+function mostrarDica(ev, titulo, valor) {
+  const d = $("painel-tooltip");
+  d.replaceChildren(el("strong", {}, titulo), el("span", {}, valor));
+  d.hidden = false;
+  const x = Math.min(ev.clientX + 14, window.innerWidth - d.offsetWidth - 8);
+  d.style.left = `${x}px`;
+  d.style.top = `${Math.max(ev.clientY - d.offsetHeight - 10, 8)}px`;
+}
+
+function mostrarPainel(r) {
+  painelDados = r;
+  const total = r.falantes.reduce((a, f) => a + f.segundos, 0);
+  const vazioTudo = !total && !r.apps.length && !r.conversas.total;
+  $("painel-conteudo").hidden = vazioTudo;
+  if (vazioTudo) {
+    $("painel-estado").textContent = "Nada registrado neste período.";
+    return;
+  }
+  const semana = r.unidade === "dia";
+
+  // números principais
+  $("kpi-fala").textContent = durTxt(total);
+  const pico = r.serie.reduce((a, p) => (p.segundos > a.segundos ? p : a), r.serie[0]);
+  const diasComFala = r.serie.filter((p) => p.segundos > 0).length;
+  $("kpi-fala-sub").textContent = !total
+    ? "nenhuma fala gravada"
+    : semana
+      ? `média de ${durTxt(total / Math.max(diasComFala, 1))} por dia gravado · mais em ${diaCurto(pico.rotulo)}`
+      : `pico entre ${pico.rotulo}h e ${String(Number(pico.rotulo) + 1).padStart(2, "0")}h`;
+  $("kpi-conversas").textContent = String(r.conversas.total);
+  $("kpi-conversas-sub").textContent = `${r.conversas.presenciais} presenciais · ${durTxt(r.conversas.segundos)} no total`;
+  const conhecidas = r.falantes.filter((f) => !SEM_NOME.has(f.nome));
+  $("kpi-pessoas").textContent = String(conhecidas.length);
+  $("kpi-pessoas-sub").textContent = conhecidas.length ? conhecidas.slice(0, 3).map((f) => NOME_FALANTE[f.nome] ?? f.nome).join(", ") + (conhecidas.length > 3 ? "…" : "") : "nenhuma voz cadastrada falou";
+  const desc = r.falantes.find((f) => f.nome === "outra pessoa")?.segundos ?? 0;
+  $("kpi-desconhecidas").textContent = total ? pct(desc / total) : "—";
+  $("kpi-desconhecidas-sub").textContent = `${durTxt(desc)} de fala` + (vozesSemNome ? ` · ${vozesSemNome} voz(es) frequente(s) para nomear` : "");
+
+  // quem mais falou: a barra é a fatia do tempo total (as barras somam 100%)
+  $("graf-falantes").replaceChildren(
+    ...(r.falantes.length
+      ? r.falantes.map((f) => {
+          const nome = NOME_FALANTE[f.nome] ?? f.nome;
+          const fr = f.segundos / total;
+          return linhaRanking(nome, `${pct(fr)} · ${durTxt(f.segundos)}`, fr, SEM_NOME.has(f.nome));
+        })
+      : [vazio("ninguém falou neste período")]),
+  );
+
+  $("graf-serie-titulo").textContent = semana ? "Fala ao longo da semana" : "Fala ao longo do dia";
+  desenharSerie();
+
+  const maxApp = Math.max(...r.apps.map((a) => a.minutos), 1);
+  $("graf-apps").replaceChildren(
+    ...(r.apps.length ? r.apps.map((a) => linhaRanking(a.app, durTxt(a.minutos * 60), a.minutos / maxApp)) : [vazio("nada na tela neste período")]),
+  );
+  const maxAss = Math.max(...r.assuntos.map((a) => a.vezes), 1);
+  $("graf-assuntos").replaceChildren(
+    ...(r.assuntos.length ? r.assuntos.map((a) => linhaRanking(a.assunto, String(a.vezes), a.vezes / maxAss, false, `${a.assunto}: ${a.vezes} conversa(s)`)) : [vazio("sem assuntos neste período")]),
+  );
+  $("painel-estado").textContent = `atualizado às ${new Date().toLocaleTimeString("pt-BR")}`;
+}
+
+async function carregarPainel(silencioso = false) {
+  const { de, ate } = periodoPainel();
+  $("painel-periodo").textContent = de === ate
+    ? new Date(`${de}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })
+    : `semana de ${diaCurto(de)} a ${diaCurto(ate)}`;
+  if (!silencioso) esperando("painel-estado", "somando os números…");
+  try {
+    mostrarPainel(await invoke("painel", { de, ate }));
+  } catch (e) {
+    if (!silencioso) $("painel-estado").textContent = String(e);
+  }
+}
+
+for (const b of document.querySelectorAll("[data-periodo]")) {
+  b.addEventListener("click", () => {
+    painelPeriodo = b.dataset.periodo;
+    for (const o of document.querySelectorAll("[data-periodo]")) o.setAttribute("aria-checked", String(o === b));
+    carregarPainel();
+  });
+}
+$("painel-data").value = hojeLocal();
+$("painel-data").addEventListener("change", () => carregarPainel());
+let redesenho = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(redesenho);
+  redesenho = setTimeout(() => !$("aba-painel").hidden && desenharSerie(), 120);
+});
+// com a aba Painel aberta e o período incluindo hoje, atualiza a cada minuto
+setInterval(() => {
+  const { de, ate } = periodoPainel();
+  const h = hojeLocal();
+  if (document.visibilityState === "visible" && !$("aba-painel").hidden && de <= h && h <= ate) carregarPainel(true);
+}, 60000);
+
+// ---------------------------------------------------------------- agenda
+// Calendário do mês: a cor do dia mostra quanto se falou; ✦ marca os dias com resumo pronto.
+// Clicar num dia mostra o resumo guardado (na hora, sem custo). Sem resumo, só o botão gera (supervisor, pago).
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+let diaEscolhido = hojeLocal();
+let pedidoDia = 0; // descarta respostas de um dia que já não está selecionado
+
+function mesVizinho(mes, n) {
+  const d = new Date(`${mes}-15T12:00:00`);
+  d.setMonth(d.getMonth() + n);
+  return d.toLocaleDateString("sv-SE").slice(0, 7);
+}
+
+/** Desenho em linha (setas, ícone do campo de data). */
+function icone(caminho, tamanho = 16) {
+  const s = svg("svg", { width: tamanho, height: tamanho, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" });
+  s.append(svg("path", { d: caminho }));
+  return s;
+}
+
+/**
+ * O calendário do app, um só para a Agenda e para os campos de data (Hoje e Painel).
+ * escolhido(): dia marcado agora · aoEscolher(dia): clique num dia · aoFalhar(erro): não deu para ler o mês
+ */
+function criarCalendario(raiz, { escolhido, aoEscolher, aoFalhar = () => {} }) {
+  let mes = escolhido().slice(0, 7);
+  let dias = new Map(); // dia → { episodios, fala, resumo }
+  const ant = el("button", { type: "button", class: "cal-seta", "aria-label": "mês anterior", title: "mês anterior", onclick: () => mostrar(mesVizinho(mes, -1)) }, icone("m15 18-6-6 6-6"));
+  const prox = el("button", { type: "button", class: "cal-seta", "aria-label": "próximo mês", title: "próximo mês", onclick: () => mostrar(mesVizinho(mes, 1)) }, icone("m9 18 6-6-6-6"));
+  const titulo = el("strong", { class: "cal-mes", "aria-live": "polite" });
+  const grade = el("div", { class: "cal-dias" });
+  raiz.classList.add("calendario");
+  raiz.replaceChildren(
+    el("div", { class: "cal-topo" }, ant, titulo, prox),
+    el("div", { class: "cal-semana", "aria-hidden": "true" }, ...["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map((d) => el("span", {}, d))),
+    grade,
+    el("button", { type: "button", class: "secundario cal-hoje", onclick: () => irPara(hojeLocal()) }, "Ir para hoje"),
+    el(
+      "p",
+      { class: "discreto cal-legenda" },
+      el("span", { class: "leg-escala", "aria-hidden": "true" }, ...["n1", "n2", "n3", "n4"].map((c) => el("i", { class: c }))),
+      "menos → mais fala",
+      el("span", { class: "leg-resumo" }, "✦ resumo pronto"),
+    ),
+  );
+
+  const focar = (dia) => grade.querySelector(`[data-dia="${dia}"]`)?.focus();
+
+  function desenhar() {
+    const [ano, m] = mes.split("-").map(Number);
+    const hoje = hojeLocal();
+    titulo.textContent = `${MESES[m - 1]} de ${ano}`;
+    prox.disabled = mes >= hoje.slice(0, 7);
+    const vazios = (new Date(ano, m - 1, 1).getDay() + 6) % 7; // semana começa na segunda
+    const total = new Date(ano, m, 0).getDate();
+    const maxFala = Math.max(...[...dias.values()].map((d) => d.fala), 1);
+    const marcado = escolhido();
+    const focado = grade.contains(document.activeElement) ? document.activeElement.dataset.dia : null; // redesenhar não pode perder o foco do teclado
+    const celulas = [];
+    const celula = (dia, classes, dica, resumo) =>
+      el(
+        "button",
+        {
+          type: "button", class: ["cal-dia", ...classes].filter(Boolean).join(" "), "data-dia": dia, title: dica, "aria-label": dica,
+          "aria-pressed": String(dia === marcado), ...(dia > hoje ? { disabled: "" } : {}), onclick: () => irPara(dia),
+        },
+        el("span", { class: "cal-num" }, String(Number(dia.slice(8)))),
+        resumo ? el("span", { class: "cal-resumo", "aria-hidden": "true" }, "✦") : null,
+      );
+    const curto = (dia) => `${dia.slice(8)}/${dia.slice(5, 7)}`;
+    // dias dos meses vizinhos completam as semanas, apagados; clicar leva ao mês deles
+    const deFora = (dia) => celula(dia, ["de-fora"], `ir para ${curto(dia)}`);
+    for (let i = vazios; i > 0; i--) celulas.push(deFora(somarDias(`${mes}-01`, -i)));
+    for (let n = 1; n <= total; n++) {
+      const dia = `${mes}-${String(n).padStart(2, "0")}`;
+      const info = dias.get(dia);
+      // 4 níveis de uma cor só (verde-água claro → escuro) pela fala do dia, relativa ao dia de mais fala do mês
+      const nivel = info?.fala ? Math.min(4, Math.max(1, Math.ceil((info.fala / maxFala) * 4))) : 0;
+      const dica = info
+        ? `${curto(dia)} · ${info.episodios} conversa(s) · ${durTxt(info.fala)} de fala${info.resumo ? " · resumo pronto" : ""}`
+        : `${curto(dia)} · nada registrado`;
+      celulas.push(celula(dia, [nivel && `n${nivel}`, dia === hoje && "hoje", dia === marcado && "escolhido"], dica, info?.resumo));
+    }
+    const ultimo = `${mes}-${String(total).padStart(2, "0")}`;
+    for (let i = 1; celulas.length % 7; i++) celulas.push(deFora(somarDias(ultimo, i)));
+    grade.replaceChildren(...celulas);
+    if (focado) focar(focado);
+  }
+
+  async function mostrar(novo = mes) {
+    if (novo !== mes) dias = new Map();
+    mes = novo;
+    desenhar(); // o mês aparece na hora; as cores chegam em seguida
+    try {
+      const r = await invoke("agenda", { mes: novo });
+      if (novo !== mes) return;
+      dias = new Map(r.dias.map((d) => [d.dia, d]));
+      desenhar();
+    } catch (e) {
+      if (novo === mes) aoFalhar(e);
+    }
+  }
+
+  async function irPara(dia) {
+    if (dia.slice(0, 7) !== mes) {
+      await mostrar(dia.slice(0, 7));
+      if (dia.slice(0, 7) !== mes) return; // trocou de mês enquanto carregava
+    }
+    aoEscolher(dia);
+  }
+
+  // setas do teclado andam pelos dias (Enter escolhe)
+  grade.addEventListener("keydown", (ev) => {
+    const passo = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key];
+    const atual = ev.target.closest(".cal-dia")?.dataset.dia;
+    if (!passo || !atual) return;
+    ev.preventDefault();
+    const dia = somarDias(atual, passo);
+    if (dia > hojeLocal()) return;
+    if (dia.slice(0, 7) !== mes) mostrar(dia.slice(0, 7));
+    focar(dia);
+  });
+
+  return { mostrar, desenhar, focar, info: (dia) => dias.get(dia) };
+}
+
+/** Campo de data: troca o calendário do Windows pelo do app. O valor (AAAA-MM-DD) fica no <input type="hidden">. */
+function campoData(entrada) {
+  const texto = el("span", {});
+  const botao = el("button", { type: "button", class: "campo-data-botao", "aria-haspopup": "dialog", "aria-expanded": "false" }, texto, icone("M8 3v4M16 3v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"));
+  const caixa = el("div", { class: "campo-data-calendario", role: "dialog", "aria-label": entrada.dataset.rotulo });
+  caixa.hidden = true;
+  const raiz = el("div", { class: "campo-data" }, botao, caixa);
+  entrada.after(raiz);
+  const escrever = () => {
+    texto.textContent = entrada.value.split("-").reverse().join("/");
+    botao.setAttribute("aria-label", `${entrada.dataset.rotulo}: ${texto.textContent}`);
+  };
+  const fechar = (devolverFoco) => {
+    caixa.hidden = true;
+    botao.setAttribute("aria-expanded", "false");
+    if (devolverFoco) botao.focus();
+  };
+  const cal = criarCalendario(caixa, {
+    escolhido: () => entrada.value || hojeLocal(),
+    aoEscolher: (dia) => {
+      const mudou = dia !== entrada.value;
+      entrada.value = dia;
+      escrever();
+      fechar(true);
+      if (mudou) entrada.dispatchEvent(new Event("change"));
+    },
+  });
+  botao.addEventListener("click", () => {
+    if (!caixa.hidden) return fechar();
+    caixa.hidden = false;
+    botao.setAttribute("aria-expanded", "true");
+    // perto da borda direita (janela pequena), o calendário recua para caber
+    const sobra = raiz.getBoundingClientRect().left + caixa.offsetWidth + 12 - document.documentElement.clientWidth;
+    caixa.style.left = `${-Math.max(0, sobra)}px`;
+    cal.mostrar(entrada.value.slice(0, 7));
+    cal.focar(entrada.value);
+    caixa.scrollIntoView({ block: "nearest" }); // janela baixa: rola até o calendário aparecer inteiro
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    if (!caixa.hidden && !raiz.contains(ev.target)) fechar();
+  });
+  raiz.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !caixa.hidden) fechar(true);
+  });
+  escrever();
+}
+campoData($("dia"));
+campoData($("painel-data"));
+
+const calAgenda = criarCalendario($("cal-agenda"), {
+  escolhido: () => diaEscolhido,
+  aoEscolher: (dia) => selecionarDia(dia),
+  aoFalhar: (e) => ($("dia-estado").textContent = String(e)),
+});
+
+function mostrarResumoDia(texto, evidencias, citacoes) {
+  textoComCitacoes(texto, $("dia-texto"), $("dia-fontes"));
+  const citadas = new Set(citacoes ?? []);
+  const lista = evidencias.filter((e) => citadas.has(e.id));
+  $("dia-fontes").replaceChildren(...(lista.length ? lista : evidencias).map(fonte));
+  $("dia-resumo").hidden = false;
+}
+
+async function selecionarDia(dia) {
+  diaEscolhido = dia;
+  const meu = ++pedidoDia;
+  calAgenda.desenhar();
+  const d = new Date(`${dia}T12:00:00`);
+  const titulo = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("dia-titulo").textContent = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+  $("dia-resumo").hidden = true;
+  $("dia-acoes").hidden = true;
+  const info = calAgenda.info(dia);
+  // números rápidos do dia (sem custo)
+  const numeros = [];
+  if (info) {
+    numeros.push(el("span", { class: "chip forte" }, `${info.episodios} conversa(s)`), el("span", { class: "chip" }, `${durTxt(info.fala)} de fala`));
+  }
+  $("dia-numeros").replaceChildren(...numeros);
+  if (info?.fala) {
+    invoke("painel", { de: dia, ate: dia })
+      .then((p) => {
+        if (meu !== pedidoDia) return;
+        const total = p.falantes.reduce((a, f) => a + f.segundos, 0) || 1;
+        for (const f of p.falantes.slice(0, 3)) $("dia-numeros").append(el("span", { class: "chip" }, `${NOME_FALANTE[f.nome] ?? f.nome} ${pct(f.segundos / total)}`));
+      })
+      .catch(() => {});
+  }
+  esperando("dia-estado", "abrindo o resumo…");
+  try {
+    const r = await invoke("resumo_dia", { dia });
+    if (meu !== pedidoDia) return;
+    const g = r.resumo;
+    if (g) {
+      mostrarResumoDia(g.texto, g.evidencias, g.citacoes);
+      const quando = new Date(g.criado_em);
+      const feito = `resumo feito em ${quando.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+      $("dia-estado").textContent = g.atual ? feito : `${feito} · houve conversas novas depois dele`;
+      $("dia-gerar").textContent = "↻ Atualizar resumo";
+      $("dia-acoes").hidden = g.atual;
+    } else if (info?.episodios) {
+      $("dia-estado").textContent = "Este dia ainda não tem resumo.";
+      $("dia-gerar").textContent = "✦ Gerar resumo deste dia";
+      $("dia-acoes").hidden = false;
+    } else {
+      $("dia-estado").textContent = "Nada registrado neste dia.";
+    }
+  } catch (e) {
+    if (meu === pedidoDia) $("dia-estado").textContent = String(e);
+  }
+}
+
+$("dia-gerar").addEventListener("click", async () => {
+  const dia = diaEscolhido;
+  const meu = pedidoDia;
+  $("dia-gerar").disabled = true;
+  $("dia-acoes").hidden = true;
+  esperando("dia-estado", "o supervisor está lendo o dia e montando o resumo… (1 a 2 minutos)");
+  try {
+    const r = await invoke("perguntar", { pergunta: `resumo do dia ${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` });
+    if (meu === pedidoDia) {
+      mostrarResumoDia(r.resposta, r.evidencias, r.citacoes);
+      $("dia-estado").textContent = `resumo pronto · ${(r.ms / 1000).toFixed(0)} s · US$ ${r.usd.toFixed(2)}`;
+    }
+    await calAgenda.mostrar(); // o ✦ aparece no dia
+  } catch (e) {
+    if (meu === pedidoDia) {
+      $("dia-estado").textContent = String(e);
+      $("dia-acoes").hidden = false;
+    }
+  } finally {
+    $("dia-gerar").disabled = false;
+  }
+});
+
+let agendaAberta = false;
+async function abrirAgenda() {
+  await calAgenda.mostrar();
+  if (!agendaAberta) {
+    agendaAberta = true;
+    selecionarDia(diaEscolhido);
+  }
+}
 
 // ---------------------------------------------------------------- início
 listen("situacao", atualizarSituacao);

@@ -37,6 +37,8 @@ export const config = {
   modeloRotear: process.env.MODELO_ROTEAR ?? "claude-haiku-5-5",
   modeloPortao: process.env.MODELO_PORTAO ?? "claude-haiku-5-5",
   modeloPerguntar: process.env.MODELO_PERGUNTAR ?? "claude-opus-5-5",
+  modeloResumoEpisodio: process.env.MODELO_RESUMO_EPISODIO ?? "claude-haiku-5-5", // supervisor: anota cada episódio
+  modeloResumo: process.env.MODELO_RESUMO ?? "claude-opus-5-5", // supervisor: resumo do período
   prazoRotearMs: numero("PRAZO_ROTEAR_MS", 3000), // desenho: 800 ms; acima disso cai no plano pela regra
 
   // Vetores e rerank locais (ONNX, no próprio PC; nada da busca sai da máquina)
@@ -55,8 +57,9 @@ export const config = {
 } as const;
 
 // Preço por milhão de tokens (entrada / saída), conferido na referência da API em 14/12/2026.
-export const PRECOS: Record<string, { entrada: number; saida: number }> = {
-  "claude-haiku-5-5": { entrada: 0.1, saida: 0.5 },
+// O Haiku 5.5 cobra mais quando um pedido passa de 100 mil tokens de entrada.
+export const PRECOS: Record<string, { entrada: number; saida: number; acima100k?: { entrada: number; saida: number } }> = {
+  "claude-haiku-5-5": { entrada: 0.1, saida: 0.5, acima100k: { entrada: 0.5, saida: 2.5 } },
   "claude-sonnet-5-5": { entrada: 2, saida: 10 },
   "claude-opus-5-5": { entrada: 4, saida: 20 },
 };

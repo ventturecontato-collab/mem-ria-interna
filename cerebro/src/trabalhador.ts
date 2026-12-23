@@ -4,9 +4,10 @@ import { config } from "./config.ts";
 import { comUsuario, enfileirar, pool, vetorSql } from "./db.ts";
 import { rodarPortao } from "./portao.ts";
 import { segmentar } from "./segmentar.ts";
+import { resumirEpisodio } from "./supervisor.ts";
 import { embutirDocumentos, modelosBaixados } from "./vetores.ts";
 
-type Trabalho = { id: number; user_id: string; tipo: "segmentar" | "indexar" | "portao"; carga: Record<string, unknown>; tentativas: number };
+type Trabalho = { id: number; user_id: string; tipo: "segmentar" | "indexar" | "portao" | "resumir"; carga: Record<string, unknown>; tentativas: number };
 
 async function pegarTrabalho(): Promise<Trabalho | null> {
   const r = await pool.query(
@@ -51,6 +52,11 @@ export async function executar(t: Trabalho, agora = new Date()): Promise<void> {
   } else if (t.tipo === "portao") {
     const s = await rodarPortao(t.user_id, t.carga.episodio as string);
     if (s) console.log(`[portao] ${t.carga.episodio}: ${s.categoria}, importância ${s.importancia}`);
+    // o supervisor anota o episódio que ficou (quem foi descartado não entra em resumo nenhum)
+    if (s?.relevante) await comUsuario(t.user_id, (c) => enfileirar(c, t.user_id, "resumir", { episodio: t.carga.episodio }));
+  } else if (t.tipo === "resumir") {
+    const usd = await resumirEpisodio(t.user_id, t.carga.episodio as string);
+    if (usd != null) console.log(`[supervisor] episódio ${t.carga.episodio} anotado (US$ ${usd.toFixed(4)})`);
   }
 }
 

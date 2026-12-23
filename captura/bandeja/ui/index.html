@@ -7,16 +7,18 @@
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+  <aside class="lateral">
+  <div class="marca-app"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke-width="2.5"/><circle cx="12" cy="12" r="4" stroke-width="3"/></svg><span>Memória Ambiente</span></div>
   <header>
     <div class="linha">
       <span id="ponto" class="ponto"></span>
-      <span id="resumo" class="resumo">carregando…</span>
+      <span id="resumo" class="resumo"><span class="ampulheta" aria-hidden="true">⏳</span><span class="brilho-texto">carregando…</span></span>
     </div>
     <div class="chaves" role="group" aria-label="Fontes">
-      <button class="chave" data-fonte="mic" aria-pressed="false">Microfone</button>
-      <button class="chave" data-fonte="sistema" aria-pressed="false">Sistema</button>
-      <button class="chave" data-fonte="tela" aria-pressed="false">Tela</button>
-      <button class="chave privado" data-fonte="privado" aria-pressed="false">Privado</button>
+      <button class="chave" data-fonte="mic" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Microfone</span></button>
+      <button class="chave" data-fonte="sistema" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg><span>Sistema</span></button>
+      <button class="chave" data-fonte="tela" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Tela</span></button>
+      <button class="chave privado" data-fonte="privado" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Privado</span></button>
     </div>
     <div class="mic-linha">
       <label for="mic-escolha">Microfone</label>
@@ -24,29 +26,95 @@
       <div class="medidor" title="nível do microfone aberto agora"><div id="nivel"></div></div>
     </div>
     <p id="mic-aberto" class="discreto mic-aberto"></p>
-    <p id="aviso" class="aviso" hidden></p>
-    <button id="aviso-vozes" class="aviso-vozes" type="button" hidden></button>
+    <p id="aviso" class="aviso" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><span id="aviso-texto"></span></p>
+    <button id="aviso-vozes" class="aviso-vozes" type="button" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 5a5 5 0 0 1 0 6M20 3a9 9 0 0 1 0 10"/></svg><b id="aviso-vozes-qtd" class="selo" aria-hidden="true"></b><span id="aviso-vozes-texto"></span></button>
   </header>
 
   <nav class="abas" role="tablist">
-    <button role="tab" data-aba="hoje" aria-selected="true">Hoje</button>
-    <button role="tab" data-aba="perguntar" aria-selected="false">Perguntar</button>
-    <button role="tab" data-aba="ajustes" aria-selected="false">Ajustes</button>
+    <span id="abas-indicador" class="abas-indicador" aria-hidden="true"></span>
+    <button role="tab" data-aba="hoje" aria-selected="true"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Hoje</span></button>
+    <button role="tab" data-aba="perguntar" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg><span>Perguntar</span></button>
+    <button role="tab" data-aba="painel" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Painel</span></button>
+    <button role="tab" data-aba="agenda" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Agenda</span></button>
+    <button role="tab" data-aba="ajustes" aria-selected="false"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Ajustes</span></button>
   </nav>
+  </aside>
 
   <main>
     <section id="aba-hoje" class="aba">
       <div class="barra">
-        <input type="date" id="dia" aria-label="Dia">
+        <input type="hidden" id="dia" data-rotulo="Dia">
         <button id="recarregar" class="secundario">Atualizar</button>
+        <button id="resumo-dia" class="secundario brilho" title="O supervisor lê tudo o que ficou guardado neste dia e monta o resumo">✦ Resumo do dia</button>
       </div>
       <p id="hoje-estado" class="discreto"></p>
       <ol id="episodios" class="episodios"></ol>
     </section>
 
+    <section id="aba-painel" class="aba" hidden>
+      <div class="painel-filtros">
+        <div class="segmentado" role="radiogroup" aria-label="Período">
+          <button type="button" role="radio" data-periodo="dia" aria-checked="true">Dia</button>
+          <button type="button" role="radio" data-periodo="semana" aria-checked="false">Semana</button>
+        </div>
+        <input type="hidden" id="painel-data" data-rotulo="Data de referência">
+        <span id="painel-periodo" class="discreto"></span>
+      </div>
+      <p id="painel-estado" class="discreto" aria-live="polite"></p>
+      <div id="painel-conteudo" hidden>
+        <div class="kpis">
+          <div class="kpi"><span class="kpi-rotulo">Tempo de fala</span><strong id="kpi-fala" class="kpi-valor"></strong><span id="kpi-fala-sub" class="kpi-sub"></span></div>
+          <div class="kpi"><span class="kpi-rotulo">Conversas</span><strong id="kpi-conversas" class="kpi-valor"></strong><span id="kpi-conversas-sub" class="kpi-sub"></span></div>
+          <div class="kpi"><span class="kpi-rotulo">Pessoas identificadas</span><strong id="kpi-pessoas" class="kpi-valor"></strong><span id="kpi-pessoas-sub" class="kpi-sub"></span></div>
+          <div class="kpi"><span class="kpi-rotulo">Vozes desconhecidas</span><strong id="kpi-desconhecidas" class="kpi-valor"></strong><span id="kpi-desconhecidas-sub" class="kpi-sub"></span></div>
+        </div>
+        <div class="painel-grade">
+          <article class="cartao-grafico">
+            <header class="cartao-topo"><h3>Quem mais falou</h3><span class="discreto">% do tempo de fala</span></header>
+            <ol id="graf-falantes" class="ranking"></ol>
+          </article>
+          <article class="cartao-grafico">
+            <header class="cartao-topo"><h3 id="graf-serie-titulo">Fala ao longo do dia</h3><span class="discreto">minutos de fala</span></header>
+            <div id="graf-serie" class="colunas"></div>
+            <details class="ver-tabela"><summary>ver como tabela</summary><table id="tab-serie"></table></details>
+          </article>
+          <article class="cartao-grafico">
+            <header class="cartao-topo"><h3>Apps na tela</h3><span class="discreto">minutos com atividade</span></header>
+            <ol id="graf-apps" class="ranking"></ol>
+          </article>
+          <article class="cartao-grafico">
+            <header class="cartao-topo"><h3>Assuntos mais frequentes</h3><span class="discreto">nº de conversas</span></header>
+            <ol id="graf-assuntos" class="ranking"></ol>
+          </article>
+        </div>
+        <p class="discreto nota">Tempo de fala conta só os momentos com voz em cada trecho gravado. "Vozes desconhecidas" são as falas de quem ainda não tem voz cadastrada; dê nome a elas em Ajustes.</p>
+      </div>
+      <div id="painel-tooltip" class="tooltip" role="status" hidden></div>
+    </section>
+
+    <section id="aba-agenda" class="aba" hidden>
+      <div class="agenda">
+        <div id="cal-agenda"></div>
+        <div class="dia-detalhe">
+          <h2 id="dia-titulo" class="dia-titulo"></h2>
+          <div id="dia-numeros" class="dia-numeros"></div>
+          <p id="dia-estado" class="discreto" aria-live="polite"></p>
+          <div id="dia-acoes" class="dia-acoes" hidden>
+            <button id="dia-gerar" type="button" class="primario">✦ Gerar resumo deste dia</button>
+            <span class="discreto">leva 1 a 2 minutos · custa cerca de US$ 0,30 a 0,50</span>
+          </div>
+          <div id="dia-resumo" class="resposta resumo-dia" hidden>
+            <p id="dia-texto" class="resposta-texto"></p>
+            <h3>Fontes</h3>
+            <ol id="dia-fontes" class="fontes"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="aba-perguntar" class="aba" hidden>
       <form id="form-pergunta">
-        <textarea id="pergunta" rows="3" maxlength="2000" placeholder="Ex.: o que o João falou do orçamento mês passado? · gravação de hoje das 15 às 16h"></textarea>
+        <textarea id="pergunta" rows="3" maxlength="2000" placeholder="Ex.: o que o João falou do orçamento mês passado? · resumo de ontem · gravação de hoje das 15 às 16h"></textarea>
         <button id="enviar" type="submit">Perguntar</button>
       </form>
       <div id="resposta" class="resposta" hidden>
@@ -76,7 +144,7 @@
     <section id="aba-ajustes" class="aba" hidden>
       <div class="cartao-voz">
         <h3>Conversas ao meu redor</h3>
-        <p id="voz-estado" class="discreto">carregando…</p>
+        <p id="voz-estado" class="discreto"><span class="ampulheta" aria-hidden="true">⏳</span><span class="brilho-texto">carregando…</span></p>
         <fieldset class="modos">
           <legend class="discreto">Fora de chamada, o microfone guarda:</legend>
           <label class="caixa"><input type="radio" name="modo" value="so_em_chamada"> Nada (só chamadas)</label>

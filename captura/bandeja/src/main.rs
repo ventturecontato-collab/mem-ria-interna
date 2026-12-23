@@ -440,7 +440,7 @@ async fn cerebro(app: &AppHandle, post: bool, caminho: String, corpo: Value) -> 
     }
     tauri::async_runtime::spawn_blocking(move || {
         let cliente = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(120))
+            .timeout(Duration::from_secs(300)) // o resumo de um período pode levar alguns minutos
             .connect_timeout(Duration::from_secs(3))
             .build()
             .map_err(|e| e.to_string())?;
@@ -475,6 +475,34 @@ async fn hoje(app: AppHandle, dia: Option<String>) -> Result<Value, String> {
         None => "/hoje".into(),
     };
     cerebro(&app, false, caminho, Value::Null).await
+}
+
+/// números do período para a aba Painel (de/ate: AAAA-MM-DD, horário local)
+#[tauri::command]
+async fn painel(app: AppHandle, de: String, ate: String) -> Result<Value, String> {
+    let ok = |d: &str| d.len() == 10 && d.chars().all(|c| c.is_ascii_digit() || c == '-');
+    if !ok(&de) || !ok(&ate) {
+        return Err("período inválido".into());
+    }
+    cerebro(&app, false, format!("/painel?de={de}&ate={ate}"), Value::Null).await
+}
+
+/// dias do mês (AAAA-MM) com conversas, fala e resumo pronto, para a aba Agenda
+#[tauri::command]
+async fn agenda(app: AppHandle, mes: String) -> Result<Value, String> {
+    if mes.len() != 7 || !mes.chars().all(|c| c.is_ascii_digit() || c == '-') {
+        return Err("mês inválido".into());
+    }
+    cerebro(&app, false, format!("/agenda?mes={mes}"), Value::Null).await
+}
+
+/// o resumo do dia que já existe (não gera nada; gerar é pelo perguntar)
+#[tauri::command]
+async fn resumo_dia(app: AppHandle, dia: String) -> Result<Value, String> {
+    if dia.len() != 10 || !dia.chars().all(|c| c.is_ascii_digit() || c == '-') {
+        return Err("dia inválido".into());
+    }
+    cerebro(&app, false, format!("/resumo-dia?dia={dia}"), Value::Null).await
 }
 
 #[tauri::command]
@@ -711,6 +739,9 @@ fn main() {
             alternar,
             configurar,
             hoje,
+            painel,
+            agenda,
+            resumo_dia,
             perguntar,
             segmento,
             microfones,

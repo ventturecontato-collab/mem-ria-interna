@@ -26,7 +26,7 @@ export async function comUsuario<T>(userId: string, fn: (c: Cliente) => Promise<
 export async function enfileirar(
   c: Cliente,
   userId: string,
-  tipo: "segmentar" | "indexar" | "portao",
+  tipo: "segmentar" | "indexar" | "portao" | "resumir",
   carga: Record<string, unknown> = {},
   atrasoS = 0,
 ): Promise<void> {

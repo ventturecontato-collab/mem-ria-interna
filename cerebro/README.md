@@ -65,6 +65,7 @@ Opcionais:
 | `GAP_TELA_S` (600) | na tela, o mesmo app e título continuam o episódio por até esse tempo |
 | `SEGMENTO_MAX_S` (300) | tamanho máximo do segmento |
 | `PRAZO_ROTEAR_MS` (3000) | acima disso, a pergunta usa o plano pela regra |
+| `MODELO_RESUMO_EPISODIO` (claude-haiku-5-5), `MODELO_RESUMO` (claude-opus-5-5) | os dois passos do supervisor |
 
 ## Rotas (só 127.0.0.1, `Authorization: Bearer <MEMORIA_TOKEN>`)
 
@@ -76,6 +77,34 @@ Opcionais:
 | `POST /perguntar` `{pergunta, agora?}` | resposta + "Busquei por…" + evidências. A pergunta não é guardada |
 | `GET /segmentos/:id` | o trecho citado inteiro (conta como "aberta") |
 | `GET /hoje?dia=AAAA-MM-DD` | episódios do dia por importância (aba Hoje) |
+| `GET /falas?de=ISO&ate=ISO` | o que foi dito no período, com o id do trecho de áudio (ouvir a gravação no painel) |
+| `GET /painel?de=AAAA-MM-DD&ate=AAAA-MM-DD` | números do período (aba Painel): tempo de fala por pessoa (duração × fração com voz), fala por hora ou por dia, apps na tela, assuntos; máximo 31 dias |
+| `GET /agenda?mes=AAAA-MM` | dias do mês com conversas, segundos de fala e se já existe resumo do dia (aba Agenda) |
+| `GET /resumo-dia?dia=AAAA-MM-DD` | o resumo do dia já feito pelo supervisor, sem gerar nada (`resumo: null` se não existe; `atual: false` se houve conversa nova depois) |
+
+## Supervisor: resumo de um período (`src/supervisor.ts`)
+
+"Me dê um resumo do dia de ontem", "como foi minha semana passada?", "resumo de ontem sobre o projeto X" e o botão
+**Resumo do dia** da aba Hoje vão pelo `POST /perguntar`. A pergunta é reconhecida pela regra (`pedidoDeResumo`):
+- palavra de resumo + período; sem período, vale hoje;
+- o que sobra do pedido (um nome, um projeto) vira o **foco**.
+
+Dois passos:
+1. **Anotação de cada episódio** (Haiku 5.5, ficha `memoria.resumir_episodio`).
+   - Grava em `resumo_episodio` um resumo curto e os fatos: decisão, pendência, valor, problema, ideia. Cada fato
+     leva os ids dos segmentos de onde saiu.
+   - Roda pela fila (`resumir`) assim que o portão mantém o episódio. O que faltar é anotado na hora do pedido.
+   - Um episódio grande vai com até 160 mil caracteres: a fala entra inteira e só a tela é encurtada. Assim o pedido
+     fica abaixo de 100 mil tokens, onde o Haiku cobra 5x menos.
+2. **Resumo do período** (Opus 5.5, esforço `medium`, ficha `memoria.resumir_periodo`).
+   - Lê as anotações do período e monta: visão geral, linha do tempo, decisões, pendências e pessoas.
+   - O código confere cada citação (segmento das anotações ou episódio do período) e monta o rótulo; item sem citação
+     válida cai.
+   - O resultado fica em `resumo_periodo`. Pedir de novo, sem mudança no período, não custa nada.
+   - Período máximo: 31 dias.
+
+Medido em 22/12/2026 com o dia 21/12 (33 episódios): 1 min 44 s. Custo: Haiku US$ 0,24 (antes do limite de
+160 mil caracteres; dois episódios passaram de 100 mil tokens) + Opus US$ 0,30. Repetido: 61 ms, US$ 0.
 
 ## Do desenho da equipe para o local
 
@@ -102,7 +131,7 @@ Opcionais:
 ## O que ainda não está aqui
 
 - **Grafo de fatos bitemporais, entidades e resolução de entidades** (dreaming, `captura.sonhar`). Por isso a perna do grafo do RRF ainda não existe.
-- **L3 do dia** (Sonnet em Batch às 02:00) e digest das 18:30. A rota "como foi o dia" hoje usa a linha do tempo por importância.
+- **L3 do dia em lote** (Batch às 02:00) e digest das 18:30. Hoje o resumo do dia é feito na hora do pedido, pelo supervisor.
 - **Tetos de custo por ficha e por dia.** O custo de cada chamada já é registrado em `uso_modelo`.
 - **Expurgo real** do que o portão descarta e do L0 com mais de 12 meses, como pede a LGPD. Falta decidir a política.
 - **GLiNER PII.** É Python e precisa de um worker próprio.

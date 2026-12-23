@@ -10,6 +10,7 @@ import { config } from "./config.ts";
 import { comUsuario, type Cliente } from "./db.ts";
 import { planoPelaRegra, rotear, type Plano } from "./rotear.ts";
 import { dataBr, dataLocal, DIAS, diaDaSemana, horaLocal, semAcento } from "./tempo.ts";
+import { pedidoDeResumo, resumirPeriodo } from "./supervisor.ts";
 import { embutirConsulta, reranquear } from "./vetores.ts";
 
 export const SEM_REGISTRO = "A memória não registra isso.";
@@ -147,6 +148,31 @@ export async function recuperar(
 export async function perguntar(userId: string, pergunta: string, op: OpcoesPergunta = {}): Promise<Resposta> {
   const agora = op.agora ?? new Date();
   const t0 = Date.now();
+  // "resumo de ontem", "como foi minha semana?": quem responde é o supervisor, com o período inteiro
+  const pedido = op.semModelo ? null : pedidoDeResumo(pergunta, agora);
+  if (pedido) {
+    const r = await resumirPeriodo(userId, pedido, agora);
+    const plano: Plano = {
+      classe: pedido.janela.de === pedido.janela.ate ? "dia" : "temas", janela: pedido.janela, entidades: [],
+      papel: "nenhum", termos: pedido.foco ? [pedido.foco] : [], arestas: [], saltos: 0, origem: "regra", origemJanela: "regra",
+    };
+    await comUsuario(userId, (c) =>
+      registrarConsulta(c, userId, plano, r.episodios, r.citacoes.length, r.ms, r.usd, r.semRegistro ? ["sem_resultado"] : []));
+    const evidencias: Evidencia[] = r.evidencias;
+    return {
+      texto: r.texto,
+      frases: [],
+      semEvidencia: r.semRegistro,
+      plano,
+      buscouPor: `resumo do supervisor · ${pedido.janela.interpretacao} · ${r.episodios} episódio(s)` +
+        (pedido.foco ? ` · foco: ${pedido.foco}` : "") + (r.guardado ? " · resumo já pronto (sem custo novo)" : ""),
+      evidencias,
+      rota: "supervisor",
+      relaxado: false,
+      usd: r.usd,
+      ms: r.ms,
+    };
+  }
   return comUsuario(userId, async (c) => {
     const { plano, evidencias, rota, relaxado } = await recuperar(c, userId, pergunta, agora, op.semModelo);
     const buscouPor = descreverPlano(plano);

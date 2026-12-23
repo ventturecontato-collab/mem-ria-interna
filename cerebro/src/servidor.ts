@@ -6,12 +6,18 @@
 //   GET  /segmentos/:id       → o trecho citado inteiro (abrir conta como "aberta")
 //   GET  /hoje?dia=AAAA-MM-DD → episódios do dia, na ordem da importância (aba Hoje)
 //   GET  /falas?de=ISO&ate=ISO → o que foi dito no período, com o id do trecho de áudio (ouvir a gravação)
+//   GET  /painel?de=AAAA-MM-DD&ate=AAAA-MM-DD → números do período: quem falou, fala por hora/dia, apps, assuntos
+//   GET  /agenda?mes=AAAA-MM  → dias do mês com conversas, fala e se já há resumo do dia (aba Agenda)
+//   GET  /resumo-dia?dia=AAAA-MM-DD → o resumo do dia já feito, sem gerar nada (null se ainda não existe)
+//   ("resumo de ontem" também chega pelo /perguntar: quem responde é o supervisor, src/supervisor.ts)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import * as z from "zod";
 import { config } from "./config.ts";
 import { comUsuario, pool } from "./db.ts";
 import { ingerir, LoteEntrada } from "./ingerir.ts";
+import { agendaDoMes, painel, periodoValido } from "./painel.ts";
+import { resumoGuardado } from "./supervisor.ts";
 import { perguntar } from "./perguntar.ts";
 import { MetaTrecho, SemProvedor, transcrever } from "./transcrever.ts";
 import { dataLocal } from "./tempo.ts";
@@ -168,6 +174,27 @@ const servidor = createServer(async (req, res) => {
         ).rows,
       );
       return responder(res, 200, { de: de.toISOString(), ate: ate.toISOString(), falas });
+    }
+
+    if (req.method === "GET" && url.pathname === "/painel") {
+      const hoje = dataLocal(new Date());
+      const de = url.searchParams.get("de") ?? hoje;
+      const ate = url.searchParams.get("ate") ?? de;
+      const erro = periodoValido(de, ate);
+      if (erro) return responder(res, 400, { erro });
+      return responder(res, 200, await painel(userId, de, ate));
+    }
+
+    if (req.method === "GET" && url.pathname === "/agenda") {
+      const mes = url.searchParams.get("mes") ?? dataLocal(new Date()).slice(0, 7);
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return responder(res, 400, { erro: "mês inválido" });
+      return responder(res, 200, { mes, dias: await agendaDoMes(userId, mes) });
+    }
+
+    if (req.method === "GET" && url.pathname === "/resumo-dia") {
+      const dia = url.searchParams.get("dia") ?? "";
+      if (periodoValido(dia, dia)) return responder(res, 400, { erro: "dia inválido" });
+      return responder(res, 200, { dia, resumo: await resumoGuardado(userId, dia) });
     }
 
     return responder(res, 404, { erro: "rota não encontrada" });
